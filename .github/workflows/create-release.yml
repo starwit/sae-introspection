@@ -34,16 +34,24 @@ jobs:
         run: poetry version $VERSION
         env:
           VERSION: ${{ inputs.versionChoice }}
+      - name: Name the unreleased changelog section after the new version
+        run: |
+          APP_VERSION=$(poetry version -s)
+          if grep -q '^## \[Unreleased\][[:space:]]*$' CHANGELOG.md; then
+            sed -i -r "s/^## \[Unreleased\][[:space:]]*$/## [${APP_VERSION}]/" CHANGELOG.md
+          else
+            echo "::warning::CHANGELOG.md has no '## [Unreleased]' section, so the changelog has no entry for ${APP_VERSION}"
+          fi
       - name: Commit new version
         run: |
           git config --global user.email "code@starwit.de"
           git config --global user.name "Starwit"
           git remote set-url --push origin https://Starwit:$GITHUB_TOKEN@github.com/starwit/sae-introspection.git
-          git add pyproject.toml
+          git add pyproject.toml CHANGELOG.md
           modifications=$(git status | grep "modified" || true)
           if [ ! -z "$modifications" ]; then
             echo "modifications found: $modifications"
-            git commit -m "modified project version" pyproject.toml
+            git commit -m "modified project version" pyproject.toml CHANGELOG.md
             git push
           fi
         env:
