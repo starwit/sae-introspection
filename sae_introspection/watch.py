@@ -22,7 +22,10 @@ import pygame
 ANNOTATION_COLOR = (0, 0, 255)
 DEFAULT_WINDOW_SIZE = (1280, 720)
 
-previous_frame_timestamp = 0
+# Local monotonic time (s) at which the previous frame was displayed / output
+previous_display_time = None
+# Source timestamp (ms) of the previous frame
+previous_source_timestamp = None
 args = None
 stop_event = None
 
@@ -111,29 +114,37 @@ def handle_window_events():
             stop_event.set()
 
 def handle_sae_message(sae_message_bytes, stream_key, show_image=True):
-    global previous_frame_timestamp, args
+    global previous_display_time, previous_source_timestamp, args
 
     sae_msg = SaeMessage()
     sae_msg.ParseFromString(sae_message_bytes)
 
-    frametime = sae_msg.frame.timestamp_utc_ms - previous_frame_timestamp
-    previous_frame_timestamp = sae_msg.frame.timestamp_utc_ms
+    e2e_delay = round(time.time() * 1000 - sae_msg.frame.timestamp_utc_ms)
 
-    log_line = f'E2E-Delay: {round(time.time() * 1000 - sae_msg.frame.timestamp_utc_ms): >8} ms, Display Frametime: {frametime: >5} ms'
-    if sae_msg.HasField('metrics'):
-        log_line += f', Detection: {sae_msg.metrics.detection_inference_time_us: >7} us, Tracking: {sae_msg.metrics.tracking_inference_time_us: >7} us'
-    print(log_line, file=sys.stderr)
+    source_timestamp = sae_msg.frame.timestamp_utc_ms
+    source_frametime = '-' if previous_source_timestamp is None else source_timestamp - previous_source_timestamp
+    previous_source_timestamp = source_timestamp
 
     image = get_image(sae_msg)
 
     for detection in sae_msg.detections:
         annotate(image, detection)
-    
+
     if args.stdout:
         sys.stdout.buffer.write(image.tobytes())
 
     if show_image:
         showImage(stream_key, image)
+
+    # Time since the previous frame was put on screen (or written to stdout with --no-gui)
+    now = time.monotonic()
+    display_frametime = '-' if previous_display_time is None else round((now - previous_display_time) * 1000)
+    previous_display_time = now
+
+    log_line = f'E2E-Delay: {e2e_delay: >8} ms, Display Frametime: {display_frametime: >5} ms, Source Frametime: {source_frametime: >5} ms'
+    if sae_msg.HasField('metrics'):
+        log_line += f', Detection: {sae_msg.metrics.detection_inference_time_us: >7} us, Tracking: {sae_msg.metrics.tracking_inference_time_us: >7} us'
+    print(log_line, file=sys.stderr)
 
 
 def main():

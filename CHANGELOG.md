@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `sae-watch`: new `Source Frametime` field in the log line (time between the source timestamps of consecutive frames)
+
+### Fixed
+- `sae-watch`: `Display Frametime` is now the local time since the previous frame was displayed (or written to stdout with `--no-gui`), instead of the time between source timestamps; the first frame shows `-` instead of a bogus value
+
 ## [1.2.0]
 
 ### Added
